@@ -1,8 +1,4 @@
 -- 04_tests_calidad.sql · Tests de calidad de la carga en BigQuery
--- El notebook imprime cuantas filas devuelve cada consulta.
--- Tests 1 y 2: 0 filas = todo correcto (cada fila devuelta es un problema).
--- Test 3: devuelve siempre 4 filas, filas debe ser igual a esperadas_sqlite.
--- Test 4: informativo, devuelve 1 fila con el rango de fechas.
 
 -- 1) Claves primarias duplicadas (BigQuery no las hace cumplir)
 SELECT 'categorias' AS tabla, id_categoria AS id, COUNT(*) AS veces
@@ -62,28 +58,7 @@ FROM shoppy.suministros AS s
 LEFT JOIN shoppy.piezas AS p ON p.id_pieza = s.cod_pieza
 WHERE p.id_pieza IS NULL;
 
--- 4) Cuadre de filas con SQLite (30, 6, 100 y 3000 segun data/shoppy.db)
-WITH conteos AS (
-  SELECT 'categorias' AS tabla, COUNT(*) AS filas_bigquery, 6 AS filas_sqlite FROM shoppy.categorias
-  UNION ALL
-  SELECT 'proveedores', COUNT(*), 30 FROM shoppy.proveedores
-  UNION ALL
-  SELECT 'piezas', COUNT(*), 100 FROM shoppy.piezas
-  UNION ALL
-  SELECT 'suministros', COUNT(*), 3000 FROM shoppy.suministros
-)
-SELECT
-  tabla,
-  filas_bigquery,
-  filas_sqlite,
-  filas_bigquery - filas_sqlite AS diferencia
-FROM conteos
-WHERE filas_bigquery != filas_sqlite;
-
--- 5) Cobertura de fechas (las consultas piden 2025 y el 30/11/2026)
 -- 4) Valores imposibles
--- Fechas fuera de rango: la primera fecha de los datos es 2024-01-01 y no puede haber fechas futuras (hoy 2026-12-12)
--- Reglas CHECK de SQLite que BigQuery no tiene: precio >= 0 y cantidad > 0
 SELECT
   'suministros.fecha' AS regla,
   id_suministro       AS id,
@@ -104,3 +79,21 @@ SELECT
   CAST(precio AS STRING)
 FROM shoppy.piezas
 WHERE precio < 0;
+
+-- 5) Cuadre de filas con SQLite
+WITH conteos AS (
+  SELECT 'categorias' AS tabla, COUNT(*) AS filas_bigquery, 6 AS filas_sqlite FROM shoppy.categorias
+  UNION ALL
+  SELECT 'proveedores', COUNT(*), 30 FROM shoppy.proveedores
+  UNION ALL
+  SELECT 'piezas', COUNT(*), 100 FROM shoppy.piezas
+  UNION ALL
+  SELECT 'suministros', COUNT(*), 3000 FROM shoppy.suministros
+)
+SELECT
+  tabla,
+  filas_bigquery,
+  filas_sqlite,
+  filas_bigquery - filas_sqlite AS diferencia
+FROM conteos
+WHERE filas_bigquery != filas_sqlite;
